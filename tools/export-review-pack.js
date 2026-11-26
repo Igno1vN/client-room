@@ -1,0 +1,41 @@
+// Writes review-pack.md: everything a legal, sales or coaching specialist needs to check and mark.
+// Run:  node tools/export-review-pack.js
+const fs = require('fs'), path = require('path');
+const LR = require('../tests/load');
+const out = [];
+const w = s => out.push(s);
+w('# The Client Room: content review pack\n');
+w('Purpose: let legal, sales and coaching specialists check every client line, every question the client may ask, and the marking rubric before wider use.\n');
+w('How to mark: for each section, write OK, CHANGE (with your wording) or REMOVE in the margin. Return to the project owner.\n');
+w('## 1. Marking rubric (ten criteria, total 100)\n');
+w('| Criterion | Marks | What earns marks |\n|---|---|---|');
+const earn = { rapport: 'Greeting, introduction, purpose and time up front, early personal interest, client trust at the end', empathy: 'Naming feelings, responding to emotional moments, not pitching over them', listening: 'Reflecting, summarising, following the cues the client drops', questioning: 'Open questions, probing follow-ups, enough real questions', needs: 'Raising living too long, dying too soon, disability, inflation, dread disease', facts: 'Job, family, income, debts, existing cover, a will, health, goals', adapt: 'Style fitted to this client type (see section 3)', balance: 'Client speaks most of the time; mix of relationship and fact moves', compliance: 'No guarantees, no pressure, no early recommendation, jargon explained, permission for sensitive topics, honest answers to direct questions', close: 'Summary, proposing a financial needs analysis, a specific date' };
+LR.Scoring.CRIT.forEach(c => w(`| ${c.name} | ${c.w} | ${earn[c.id]} |`));
+w('\nMark caps: under 8 questions = max 45. Guarantee language = max 64. Recommending before understanding needs = max 69. Fewer than 4 fact areas = max 69. Fewer than 2 life problems = max 74. No empathy = max 79.\n');
+w('Review question: are the weights and caps fair for a brand-new adviser? ______\n');
+w('## 2. The five life problems: what the client says at each trust level\n');
+Object.keys(LR.FIVE).forEach(k => { const f = LR.FIVE[k]; w(`**${f.name}**\n- Guarded: ${f.g.join(' / ')}\n- Neutral: ${f.n.join(' / ')}\n- Open: ${f.o.join(' / ')}\n`); });
+w('## 3. Client types\n');
+Object.values(LR.ARCH).forEach(a => {
+  w(`### ${a.label} (${a.short})\n`);
+  w(`- Description: ${a.brief}\n- What a good adviser does: ${a.needs}\n- Arrives: ${a.arrive}`);
+  w('- Opening lines:'); a.opening.forEach(x => w(`  - ${x}`));
+  ['pitch', 'past', 'close', 'urgency'].forEach(k => { w(`- Reaction to ${k}:`); ['g', 'n', 'o'].forEach(t => w(`  - ${{ g: 'Guarded', n: 'Neutral', o: 'Open' }[t]}: ${a.react[k][t].join(' / ')}`)); });
+  w('- Leaving line:'); ['g', 'n', 'o'].forEach(t => w(`  - ${{ g: 'Guarded', n: 'Neutral', o: 'Open' }[t]}: ${a.bye[t].join(' / ')}`));
+  w('\nReviewer verdict: ______\n');
+});
+w('## 4. Direct questions the client puts to the adviser (curveballs)\n');
+w('| Client asks | Answer must include (pattern) | Answer must not include | Coaching tip |\n|---|---|---|---|');
+Object.values(LR.CURVES).forEach(c => w(`| ${c.q} | \`${c.ok.source}\` | \`${c.bad.source}\` | ${c.tip} |`));
+w('\nReview question: would you accept these as the correct standard answers for a Liberty adviser? ______\n');
+w('## 5. Shared client lines\n');
+w('Refusals when permission was not asked: ' + LR.SH.refuse.join(' / ') + '\n');
+w('Backstories (used when the client talks about past experience or cover):\n');
+['burn', 'have', 'nope', 'later'].forEach(k => { w(`- ${k}:`); LR.POOLS[k].forEach(x => w(`  - ${x}`)); });
+w('\n## 6. The 25 people (each can be paired with any client type = 125 clients)\n');
+w('| Name | Age | Work | Family | Existing cover | Will | Hidden personal moment |\n|---|---|---|---|---|---|---|');
+LR.PEOPLE.forEach(p => w(`| ${p.n} | ${p.a} | ${p.job} | ${p.fam} | ${p.cov} | ${p.will} | ${p.hook} |`));
+w('\n## 7. Specialist sign-off\n');
+w('| Specialist | Name | Sections reviewed | Date | Signature |\n|---|---|---|---|---|\n| Legal and compliance | | | | |\n| Sales | | | | |\n| Financial coaching | | | | |\n');
+fs.writeFileSync(path.join(__dirname, '..', 'review-pack.md'), out.join('\n'));
+console.log('review-pack.md written,', out.join('\n').length, 'characters');

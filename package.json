@@ -1,0 +1,8 @@
+{
+  "name": "client-room",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Client Room: practice interviews for new financial advisers",
+  "scripts": { "test": "node tests/sim.js", "review-pack": "node tools/export-review-pack.js", "dev": "npx serve web" },
+  "dependencies": { "@netlify/blobs": "^8.1.0" }
+}
