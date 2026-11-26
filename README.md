@@ -7,7 +7,7 @@ A practice floor for new Liberty advisers. They interview one of 125 lifelike cl
 | Path | What it is |
 |---|---|
 | `web/` | The whole app. Static files, no build step. |
-| `web/config.js` | Mode (`demo` or `live`), access codes, number of questions. |
+| `web/config.js` | Mode (`auto`, `demo` or `live`), access codes, number of questions. |
 | `web/js/data-arch-*.js` | The five client types: voice, body language, reactions at three trust levels. |
 | `web/js/people.js` | The 25 people and their hidden personal moments. |
 | `web/js/engine.js` | Reads what the adviser says, moves the client's trust, builds the reply. |
@@ -46,9 +46,9 @@ Then, in Netlify under Site configuration > Environment variables, set:
 | `ADMIN_CODE` | Lets the trainer read saved results (`GET /.netlify/functions/results` with header `x-admin-code`). |
 | `CLAUDE_MODEL` | Optional. Defaults to `claude-sonnet-5-5`. |
 
-Switch the app to live by setting `mode: 'live'` in `web/config.js`, or open the page with `?mode=live` to test.
+The page is in `auto` mode: when the Netlify functions are reachable and `ANTHROPIC_API_KEY` is set, it goes live by itself (badge shows "Live · Claude"); otherwise it runs the demo engine. Force one with `?mode=live` or `?mode=demo`.
 
-In live mode the built-in engine still tracks trust, hooks and marks, so the interview stays fair and consistent. Claude only puts the client's reply into natural words and writes the panel's commentary. If the live service fails, the app falls back to demo replies on its own.
+In live mode the built-in engine still tracks trust, hooks and marks, so the interview stays fair and consistent. In live mode Claude plays the client freely from the full person profile, answering each real question, while the engine only supplies trust, permission and time guidance. Claude also writes the panel's commentary. If the live service fails, the app falls back to demo replies on its own.
 
 ## Change the content
 

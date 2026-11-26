@@ -1,13 +1,16 @@
 const calls = [];
 globalThis.fetch = async (url, opts) => { calls.push(JSON.parse(opts.body)); const body = JSON.parse(opts.body);
-  const text = body.system.includes('panel of four') ? '{"overview":"Solid start.","panel":{"sales":"a","coach":"b","needs":"c","legal":"d"}}' : '"I work as a teacher. Why do you ask?"';
+  const text = body.system.includes('panel of four') ? '{"overview":"Solid start.","panel":{"sales":"a","coach":"b","needs":"c","legal":"d"}}' : '{"say":"I teach grade 3. Why do you ask?","cue":"shifts in chair"}';
   return new Response(JSON.stringify({ content: [{ type: 'text', text }] }), { status: 200 }); };
 process.env.ANTHROPIC_API_KEY = 'test'; process.env.ACCESS_CODES = 'abc';
 const { default: h } = await import('../netlify/functions/chat.mjs');
 const mk = (b, code = 'ABC') => new Request('http://x/chat', { method: 'POST', headers: { 'x-access-code': code }, body: JSON.stringify(b) });
 console.log('bad code  ->', (await h(mk({ mode: 'check' }, 'nope'))).status);
 console.log('check     ->', (await h(mk({ mode: 'check' }))).status);
-const r1 = await (await h(mk({ mode: 'client', profile: { name: 'Thandi', age: 34, job: 'teacher', archetype: 'burnt', brief: 'x' }, plan: { tier: 'g', kind: 'fact', core: "I'm a teacher." }, history: [{ role: 'assistant', content: 'Hello' }, { role: 'user', content: 'What do you do?' }] }))).json();
+const r1 = await (await h(mk({ mode: 'client', profile: { name: 'Thandi', age: 34, job: 'teacher', inc: 'R28 000', archetype: 'burnt', brief: 'x' }, guide: { tier: 'g', trust: 30, curveQ: 'Who are you with?' }, history: [{ role: 'assistant', content: 'Hello' }, { role: 'user', content: 'What do you do?' }] }))).json();
 console.log('client    ->', r1, '| first message role:', calls[0].messages[0].role, '| roles:', calls[0].messages.map(m => m.role).join(','));
 const r2 = await (await h(mk({ mode: 'evaluate', transcript: [{ who: 'adv', text: 'Hi' }], result: { total: 50, criteria: [], client: {} } }))).json();
 console.log('evaluate  ->', JSON.stringify(r2));
+console.log('system has persona + no script:', calls[0].system.includes('R28 000') && !calls[0].system.includes('SCRIPT'), '| curveball in prompt:', calls[0].system.includes('Who are you with?'));
+delete process.env.ACCESS_CODES;
+console.log('no codes set (fail closed) ->', (await h(mk({ mode: 'check' }))).status);

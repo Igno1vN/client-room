@@ -291,7 +291,7 @@
     const reply = { text: body.trim(), cue, tier, mood, hookTag, curveQ };
     S.log.push({ who: 'cli', turn: S.turn, text: reply.text, cue, tier, hookTag, curveQ });
     if (S.turn >= S.maxTurns) S.finished = true;
-    return { reply, kind, main, delta, trust: S.trust, flags: entry.flags, plan: { kind, tier, core: reply.text, cue, hook: hookTag ? S.p.hook : null, curveQ } };
+    return { reply, kind, main, refusing, delta, trust: S.trust, flags: entry.flags, plan: { kind, tier, core: reply.text, cue, hook: hookTag ? S.p.hook : null, curveQ } };
   }
 
   function opening(S) {

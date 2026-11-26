@@ -25,9 +25,9 @@
       o: ["{f} I haven't told many people this.", "{f} It helps that you're listening."]
     },
     fallback: {
-      g: ["I'm not sure what you're after. Be straight with me."],
-      n: ['Say that plainly, please.'],
-      o: ["I'm not sure what you mean, but I'd like to understand."]
+      g: ["Okay. And what exactly are you after?", 'Mm. Go on then.'],
+      n: ['Right. Where does that lead?', "Okay. And?"],
+      o: ["Okay. I do want to hear where this is going.", 'Ja, fair enough. Carry on.']
     },
     react: {
       pitch: {
@@ -79,9 +79,9 @@
       o: ["{f} Hmm. Now that you ask, I'm not sure it still fits.", "{f} I'd actually like to know if it's enough."]
     },
     fallback: {
-      g: ["I'm not sure what you mean. I'm well covered."],
-      n: ['Could you put that another way?'],
-      o: ["I'm not sure what you're asking, but go on."]
+      g: ["Mm. I'm well covered, you know.", 'Okay. But I really do have enough.'],
+      n: ['Ja, okay. And?', 'Fair enough. Carry on.'],
+      o: ['Hmm, okay. Go on, I am listening.']
     },
     react: {
       pitch: {

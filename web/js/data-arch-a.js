@@ -27,9 +27,9 @@
       o: ["{f} Look, I'll be straight with you, it's useful to talk this through.", "{f} Nobody usually asks me that properly.", "{f} You know, you're more to the point than most."]
     },
     fallback: {
-      g: ["I'm not sure what you're asking. Be specific.", 'Is there a question in there?'],
-      n: ['Say that again, shorter.', 'Where is this going?'],
-      o: ["Not sure I follow, but go on, I'm listening."]
+      g: ['Okay. Next.', "Fine. I don't have long, so get to what matters."],
+      n: ['Right. Go on.', 'Okay, and where are you going with this?'],
+      o: ["Okay, I'm with you. Carry on.", "Fair enough. What else do you want to know?"]
     },
     react: {
       pitch: {
@@ -81,9 +81,9 @@
       o: ["{f} I think I've been putting this off for too long.", "{f} It's a bit scary saying it out loud."]
     },
     fallback: {
-      g: ["Sorry, I was miles away. What was the question?"],
-      n: ["Can you say that a different way?"],
-      o: ["I'm not sure what you mean, but I do want to understand."]
+      g: ['Hmm. Ja, maybe. Not sure I have thought about it much.', "I suppose. It's not really on my mind right now."],
+      n: ['Ja, I suppose that is true. I just have not got round to it.', 'Hmm, okay. Fair point.'],
+      o: ["That is actually something I should think about properly.", 'Ja, go on. I am listening.']
     },
     react: {
       pitch: {
@@ -135,9 +135,9 @@
       o: ["{f} You're the first person who actually asked.", "{f} I don't normally talk about this."]
     },
     fallback: {
-      g: ['Mm.', "I'm not sure what you want me to say."],
-      n: ['Ask me straight.', "Okay... and?"],
-      o: ["I'm not sure what you mean, but I'm listening."]
+      g: ['Mm. Okay.', "Ja, whatever you say. I'm still not convinced."],
+      n: ["Okay... and?", "Mm, I hear you. What else?"],
+      o: ["Ja, okay. Carry on, I'm listening."]
     },
     react: {
       pitch: {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const cfg = window.CLIENT_ROOM_CONFIG || {}, LR = window.LR, E = LR.Engine, SC = LR.Scoring;
-  const MODE = new URLSearchParams(location.search).get('mode') || cfg.mode || 'demo';
+  let MODE = new URLSearchParams(location.search).get('mode') || cfg.mode || 'demo';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,7 +25,9 @@
     const cur = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     const next = cur === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next); store.set('theme', next);
   };
-  const badge = $('#modeBadge'); if (MODE === 'live') { badge.textContent = 'Live · Claude'; badge.classList.add('live'); }
+  const badge = $('#modeBadge');
+  function setBadge() { if (MODE === 'live') { badge.textContent = 'Live · Claude'; badge.classList.add('live'); } else { badge.textContent = 'Demo engine'; badge.classList.remove('live'); } }
+  const AUTO = MODE === 'auto'; if (AUTO) MODE = 'demo'; setBadge();
 
   /* ---------- access ---------- */
   (function waitingRoom() {
@@ -38,7 +40,12 @@
     e.preventDefault();
     const code = $('#code').value.trim(), msg = $('#accessMsg'); msg.hidden = true;
     let ok = (cfg.accessCodes || []).map(c => c.toUpperCase()).includes(code.toUpperCase());
-    if (MODE === 'live') { try { accessCode = code; await api('chat', { mode: 'check' }); ok = true; } catch (err) { ok = false; if (err.status !== 401) { msg.textContent = 'The live service is not reachable right now.'; msg.hidden = false; return; } } }
+    if (AUTO) {
+      try { accessCode = code; const c = await api('chat', { mode: 'check' }); if (c.live) { MODE = 'live'; ok = true; } } catch (err) { /* no live service: stay in demo */ }
+      setBadge();
+    } else if (MODE === 'live') {
+      try { accessCode = code; await api('chat', { mode: 'check' }); ok = true; } catch (err) { ok = false; if (err.status !== 401) { msg.textContent = 'The live service is not reachable right now.'; msg.hidden = false; return; } }
+    }
     if (!ok) { msg.textContent = 'That code was not recognised. Check it and try again.'; msg.hidden = false; return; }
     accessCode = code; store.set('code', code); renderHistory(); $('#advName').value = store.get('name', ''); show('s-brief');
   };
@@ -93,8 +100,11 @@
 
   async function liveClient(r) {
     const hist = S.log.slice(0, -1).slice(-13).map(x => ({ role: x.who === 'adv' ? 'user' : 'assistant', content: x.text }));
-    const out = await api('chat', { mode: 'client', profile: { name: S.p.n, age: S.p.a, gender: S.p.g, job: S.p.job, archetype: S.key, brief: S.A.brief }, plan: r.plan, history: hist });
-    if (!out.text) throw new Error('empty'); return out.text;
+    const p = S.p, left = (cfg.questions || 13) - (S.turn || 0);
+    const profile = { name: p.n, age: p.a, job: p.job, fam: p.fam, dep: p.dep, inc: p.inc, home: p.home, cov: p.cov, will: p.will, hl: p.hl, goal: p.goal, hook: p.hook, archetype: S.key, brief: S.A.brief, needs: S.A.needs };
+    const guide = { tier: r.plan.tier, trust: r.trust, curveQ: r.plan.curveQ || '', refuse: !!r.refusing, warn: left <= 1 };
+    const out = await api('chat', { mode: 'client', profile, guide, history: hist });
+    if (!out.text) throw new Error('empty'); r.reply.cue = out.cue || r.reply.cue; return out.text;
   }
 
   async function send(e) {
