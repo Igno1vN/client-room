@@ -9,7 +9,7 @@ const clip = (s, n) => String(s || '').slice(0, n);
 async function claudeCli({ system, messages }) {
   const { spawn } = await import('node:child_process');
   const convo = messages.map(m => (m.role === 'user' ? 'ADVISER: ' : 'CLIENT: ') + m.content).join('\n');
-  const prompt = convo + '\n\n(Reply now with the next thing the CLIENT says, in the JSON format required, and nothing else.)';
+  const prompt = convo + '\n\n(Reply now with only the next thing the CLIENT says aloud, as plain text, and nothing else.)';
   return new Promise((resolve, reject) => {
     const args = ['-p', '--tools', '', '--no-session-persistence', '--system-prompt', system];
     if (process.env.CLAUDE_MODEL) args.push('--model', process.env.CLAUDE_MODEL);
@@ -47,6 +47,24 @@ function normalise(history) {
   return out;
 }
 
+// Models sometimes leak tool-style tags or "let me give the final answer" chatter around the JSON. Take the last "say" value; otherwise clean the text.
+function parseReply(raw) {
+  const str = /"((?:[^"\\]|\\.)*)"/.source;
+  const says = [...String(raw).matchAll(new RegExp('"say"\\s*:\\s*' + str, 'g'))];
+  if (says.length) {
+    const last = says[says.length - 1];
+    const cues = [...String(raw).slice(last.index).matchAll(new RegExp('"cue"\\s*:\\s*' + str, 'g'))];
+    const un = v => { try { return JSON.parse('"' + v + '"'); } catch (e) { return v; } };
+    return { say: un(last[1]), cue: cues.length ? un(cues[0][1]) : '' };
+  }
+  let t = String(raw).replace(/<invoke[\s\S]*?<\/invoke>/gi, '').replace(/<\/?[a-z_]+[^>]*>/gi, '');
+  const meta = /(json|correct(ing|ion)|required format|final answer|let me (give|redo|rewrite)|^cue\b|stage direction|^note\b)/i;
+  const paras = t.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const good = paras.find(p => !meta.test(p)) || paras[0] || '';
+  t = good.replace(/^\s*(\[[^\]]*\]|\*[^*]*\*|\([^)]*\))\s*/, '').replace(/\n+/g, ' ').trim();
+  return { say: t, cue: '' };
+}
+
 async function clientReply(b) {
   const p = b.profile || {}, g = b.guide || {};
   const tier = g.tier === 'g' ? 'guarded, short and wary' : g.tier === 'o' ? 'open, warm and candid' : 'neutral, polite and measured';
@@ -80,11 +98,9 @@ ${g.curveQ ? `- After answering, ask the adviser this question in your own words
 ${g.refuse ? '- The adviser did not ask permission for this sensitive subject. Decline to go into it, politely but firmly.' : ''}
 ${g.warn ? '- You are running short of time. Say so naturally.' : ''}
 
-Return ONLY JSON: {"say":"<what you say>","cue":"<a few words of body language or tone, lower case, or empty>"}`;
-  const text = await claude({ system, messages: normalise(b.history), max_tokens: 300 });
-  let say = text, cue = '';
-  const m = text.match(/\{[\s\S]*\}/);
-  if (m) { try { const o = JSON.parse(m[0]); if (o.say) { say = o.say; cue = o.cue || ''; } } catch (e) {} }
+Reply with ONLY the words you say aloud as the client: plain text, no JSON, no labels, no stage directions, no notes, no preamble, and nothing after your reply.`;
+  const text = await claude({ system, messages: normalise(b.history), max_tokens: 500 });
+  const { say, cue } = parseReply(text);
   return { text: clip(String(say).replace(/^["'\s]+|["'\s]+$/g, ''), 700), cue: clip(cue, 60) };
 }
 
@@ -95,7 +111,7 @@ async function evaluate(b) {
 Return ONLY JSON of this shape: {"overview":"<=70 words","panel":{"sales":"<=60 words: missed opportunities and judgement","coach":"<=60 words: listening, empathy, coaching stance","needs":"<=60 words: the five life problems (living too long, dying too soon, disability, inflation, dread disease) and fact-finding","legal":"<=60 words: ethics, disclosure, permission, advice before analysis, POPIA"}}`;
   const user = `Client: ${clip(JSON.stringify(r.client), 400)}\nTotal: ${Number(r.total) || 0}/100\nCriteria: ${clip(JSON.stringify(r.criteria), 1800)}\n\nTRANSCRIPT\n${transcript}`;
   const text = await claude({ system, messages: [{ role: 'user', content: user }], max_tokens: 700 });
-  const m = text.match(/\{[\s\S]*\}/);
+  const m = text.replace(/<invoke[\s\S]*?<\/invoke>/gi, '').match(/\{[\s\S]*\}/);
   if (!m) throw new Error('No JSON in evaluation');
   const o = JSON.parse(m[0]);
   return { overview: clip(o.overview, 600), panel: { sales: clip(o.panel && o.panel.sales, 500), coach: clip(o.panel && o.panel.coach, 500), needs: clip(o.panel && o.panel.needs, 500), legal: clip(o.panel && o.panel.legal, 500) } };
