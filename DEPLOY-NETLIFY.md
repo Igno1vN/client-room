@@ -22,3 +22,6 @@ Needs Node 18+ (nodejs.org). In this folder:
   (Windows PowerShell: `$env:USE_CLAUDE_CLI=1; node local-server.mjs`)
 
 Open http://localhost:8888 and enter the code `LIBERTY-LOCAL` (change with `ACCESS_CODES=...`). The badge must say "Live · Claude". Replies take a few seconds in CLI mode. Saved results are kept in memory only while the server runs.
+
+# Optional: natural client voice
+Add `OPENAI_API_KEY` in Netlify (Project configuration > Environment variables, tick "Contains secret values"), then redeploy. The client then speaks with a natural neural voice (about 1 to 2 US cents per reply). Without it the page uses the best voice your browser has. Optional: `TTS_MODEL` (tts-1 default, or gpt-4o-mini-tts), `TTS_VOICE_F`, `TTS_VOICE_M`.

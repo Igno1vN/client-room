@@ -150,3 +150,5 @@ textarea { resize: vertical; min-height: 54px; }
   body { padding: 0; } .card { box-shadow: none; break-inside: avoid; } .crit, .panel-card { break-inside: avoid; }
   #s-result .tabpanel::before { content: attr(data-title); display: block; font: 800 20px var(--font-d); margin: 18px 0 8px; }
 }
+.voice-opts .sel { display: flex; gap: 10px; align-items: center; margin: 6px 0; font-size: 13.5px; }
+.voice-opts .sel select { max-width: 60%; font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line, #cbd5e1); background: var(--panel, #fff); color: inherit; }

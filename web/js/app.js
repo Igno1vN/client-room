@@ -41,10 +41,10 @@
     const code = $('#code').value.trim(), msg = $('#accessMsg'); msg.hidden = true;
     let ok = (cfg.accessCodes || []).map(c => c.toUpperCase()).includes(code.toUpperCase());
     if (AUTO) {
-      try { accessCode = code; const c = await api('chat', { mode: 'check' }); if (c.live) { MODE = 'live'; ok = true; } } catch (err) { /* no live service: stay in demo */ }
+      try { accessCode = code; const c = await api('chat', { mode: 'check' }); if (c.live) { MODE = 'live'; ok = true; TTS = !!c.tts; } } catch (err) { /* no live service: stay in demo */ }
       setBadge();
     } else if (MODE === 'live') {
-      try { accessCode = code; await api('chat', { mode: 'check' }); ok = true; } catch (err) { ok = false; if (err.status !== 401) { msg.textContent = 'The live service is not reachable right now.'; msg.hidden = false; return; } }
+      try { accessCode = code; const c = await api('chat', { mode: 'check' }); ok = true; TTS = !!c.tts; } catch (err) { ok = false; if (err.status !== 401) { msg.textContent = 'The live service is not reachable right now.'; msg.hidden = false; return; } }
     }
     if (!ok) { msg.textContent = 'That code was not recognised. Check it and try again.'; msg.hidden = false; return; }
     accessCode = code; store.set('code', code); renderHistory(); $('#advName').value = store.get('name', ''); show('s-brief');
@@ -139,16 +139,45 @@
 
   /* ---------- voice ---------- */
   const synth = window.speechSynthesis; let voices = [];
-  if (synth) { voices = synth.getVoices(); synth.onvoiceschanged = () => (voices = synth.getVoices()); }
-  function chooseVoice(p) {
-    const en = voices.filter(v => /^en/i.test(v.lang)); const fem = /female|zira|samantha|susan|hazel|fiona|karen|tessa|moira|victoria|serena|libby|sonia|natasha|catherine/i, mal = /\bmale\b|david|mark|daniel|james|alex|george|fred|oliver|ryan|guy|thomas|aaron/i;
-    const pool = en.filter(v => (p.g === 'f' ? fem : mal).test(v.name));
-    return pool.find(v => /ZA/i.test(v.lang)) || pool[0] || en.find(v => /ZA/i.test(v.lang)) || en[0] || null;
+  if (synth) { voices = synth.getVoices(); }
+  const FEM = /female|zira|samantha|susan|hazel|fiona|karen|tessa|moira|victoria|serena|libby|sonia|natasha|catherine|leah|aria|jenny|michelle|emma|ava|clara|mia|maisie|ana|nova|allison|kate|amy|joanna|salli|kendra|ivy|sara|heather/i;
+  const MAL = /\bmale\b|david|mark|daniel|james|alex|george|fred|oliver|ryan|guy|thomas|aaron|luke|davis|christopher|eric|brian|andrew|william|liam|steffan|arthur|matthew|joey|justin|kevin|russell|geraint/i;
+  function voiceScore(v, p) {
+    let sc = 0; const n = v.name + ' ' + v.lang;
+    if (/natural|neural|online|premium|enhanced/i.test(n)) sc += 50; else if (/google/i.test(n)) sc += 30;
+    if (/ZA/i.test(v.lang)) sc += 12; else if (/GB|AU|IN/i.test(v.lang)) sc += 6; else if (/US/i.test(v.lang)) sc += 4;
+    if ((p.g === 'f' ? FEM : MAL).test(v.name)) sc += 25; else if ((p.g === 'f' ? MAL : FEM).test(v.name)) sc -= 25;
+    if (/espeak|compact/i.test(n)) sc -= 40; if (v.localService === false) sc += 5;
+    return sc;
   }
-  function cancelSpeech() { if (synth) synth.cancel(); setSpeaking(false); }
+  function chooseVoice(p) {
+    const en = voices.filter(v => /^en/i.test(v.lang)); const pick = $('#optVoice') && $('#optVoice').value;
+    if (pick) { const m = en.find(v => v.name === pick); if (m) return m; }
+    return en.slice().sort((x, y) => voiceScore(y, p) - voiceScore(x, p))[0] || null;
+  }
+  function fillVoiceList() {
+    const sel = $('#optVoice'); if (!sel) return; const cur = store.get('voice', '');
+    const en = voices.filter(v => /^en/i.test(v.lang)).sort((x, y) => x.name.localeCompare(y.name));
+    sel.innerHTML = '<option value="">Best available (automatic)</option>' + en.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+    sel.value = en.some(v => v.name === cur) ? cur : '';
+  }
+  if (synth) { synth.onvoiceschanged = () => { voices = synth.getVoices(); fillVoiceList(); }; fillVoiceList(); }
+  $('#optVoice').onchange = e => { store.set('voice', e.target.value); };
+  let TTS = false, ttsAudio = null;
+  function cancelSpeech() { if (synth) synth.cancel(); if (ttsAudio) { try { ttsAudio.pause(); } catch (e) { /* ignore */ } ttsAudio = null; } setSpeaking(false); }
+  function speakPremium(text) {
+    cancelSpeech(); const mine = {}; ttsAudio = mine;
+    fetch(cfg.apiBase + '/speak', { method: 'POST', headers: { 'content-type': 'application/json', 'x-access-code': accessCode }, body: JSON.stringify({ text, gender: S.p.g, age: S.p.a, hurry: S.key === 'hurry' }) })
+      .then(r => { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); })
+      .then(b => { if (ttsAudio !== mine) return; const a = new Audio(URL.createObjectURL(b)); ttsAudio = a; a.onplay = () => setSpeaking(true); a.onended = a.onerror = () => setSpeaking(false); return a.play(); })
+      .catch(() => { if (ttsAudio !== mine) return; TTS = false; ttsAudio = null; speak(text); });
+    return true;
+  }
   function speak(text) {
     const fake = () => { setSpeaking(true); setTimeout(() => setSpeaking(false), Math.min(6000, 600 + text.length * 45)); };
-    if (!synth || !$('#optSpeak').checked) return fake();
+    if (!$('#optSpeak').checked) return fake();
+    if (TTS && speakPremium(text)) return;
+    if (!synth) return fake();
     synth.cancel(); const u = new SpeechSynthesisUtterance(text), v = chooseVoice(S.p);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-ZA';
     u.pitch = S.p.g === 'f' ? (S.p.a > 55 ? 1 : 1.12) : (S.p.a > 55 ? 0.85 : 0.95); u.rate = S.key === 'hurry' ? 1.12 : S.p.a > 60 ? 0.92 : 1;
@@ -158,13 +187,29 @@
   const mic = $('#micBtn'), micNote = $('#micNote');
   if (!SR) { mic.hidden = true; micNote.textContent = 'Voice input needs Chrome, Edge or Safari. You can still type.'; }
   else {
-    rec = new SR(); rec.lang = 'en-ZA'; rec.interimResults = true; rec.continuous = false;
-    rec.onresult = ev => { let interim = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) finalText += r[0].transcript + ' '; else interim += r[0].transcript; } msgBox.value = (finalText + interim).trim(); };
-    rec.onend = () => { const was = listening; listening = false; mic.classList.remove('on'); micNote.textContent = ''; if (was && !rec.cancelled && $('#optAuto').checked && msgBox.value.trim()) send(); rec.cancelled = false; };
-    rec.onerror = ev => { micNote.textContent = ev.error === 'not-allowed' ? 'Microphone blocked. Allow it in the address bar.' : ev.error === 'no-speech' ? 'I did not hear anything.' : 'Voice input stopped: ' + ev.error; };
-    mic.onclick = () => { if (listening) { rec.stop(); return; } if (busy || !S || S.finished) return; cancelSpeech(); finalText = ''; msgBox.value = ''; rec.cancelled = false; try { rec.start(); listening = true; mic.classList.add('on'); micNote.textContent = 'Listening. Speak your question.'; } catch (err) { /* already started */ } };
+    rec = new SR(); rec.lang = 'en-ZA'; rec.interimResults = true; rec.continuous = true;
+    let silenceT = null, userStop = false;
+    const pauseMs = () => Number($('#optPause').value) || 0;
+    function armSilence() {
+      clearTimeout(silenceT); if (!$('#optAuto').checked || !pauseMs()) return;
+      silenceT = setTimeout(() => { if (listening && msgBox.value.trim()) { userStop = true; try { rec.stop(); } catch (e) { /* ignore */ } } }, pauseMs());
+    }
+    rec.onresult = ev => { let interim = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) finalText += r[0].transcript + ' '; else interim += r[0].transcript; } msgBox.value = (finalText + interim).trim(); armSilence(); };
+    rec.onend = () => {
+      clearTimeout(silenceT);
+      if (listening && !userStop && !rec.cancelled) { try { rec.start(); return; } catch (e) { /* fall through and finish */ } }
+      const was = listening; listening = false; userStop = false; mic.classList.remove('on'); micNote.textContent = '';
+      if (was && !rec.cancelled && $('#optAuto').checked && msgBox.value.trim()) send(); rec.cancelled = false;
+    };
+    rec.onerror = ev => { if (ev.error !== 'aborted') userStop = true; micNote.textContent = ev.error === 'not-allowed' ? 'Microphone blocked. Allow it in the address bar.' : ev.error === 'no-speech' ? 'I did not hear anything.' : 'Voice input stopped: ' + ev.error; };
+    mic.onclick = () => {
+      if (listening) { userStop = true; rec.stop(); return; }
+      if (busy || !S || S.finished) return; cancelSpeech(); finalText = ''; msgBox.value = ''; rec.cancelled = false; userStop = false;
+      try { rec.start(); listening = true; mic.classList.add('on'); micNote.textContent = pauseMs() && $('#optAuto').checked ? 'Listening. Take your time. I send after ' + pauseMs() / 1000 + ' seconds of silence, or press the microphone to send now.' : 'Listening. Press the microphone again when you are done.'; } catch (err) { /* already started */ }
+    };
   }
-  function stopListening(cancel) { if (rec && listening) { rec.cancelled = !!cancel; try { rec.stop(); } catch (e) { /* ignore */ } } }
+  function stopListening(cancel) { if (rec && listening) { rec.cancelled = !!cancel; try { rec.abort && cancel && rec.abort(); } catch (e) { /* ignore */ } try { rec.stop(); } catch (e) { /* ignore */ } } }
+  $('#optPause').value = store.get('pause', '3500'); $('#optPause').onchange = e => store.set('pause', e.target.value);
   $('#optSpeak').checked = store.get('speak', false); $('#optSpeak').onchange = e => { store.set('speak', e.target.checked); if (!e.target.checked) cancelSpeech(); };
 
   /* ---------- results ---------- */

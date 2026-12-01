@@ -90,6 +90,8 @@
         <div class="voice-opts">
           <label class="switch"><input id="optSpeak" type="checkbox"> <span>Hear the client</span></label>
           <label class="switch"><input id="optAuto" type="checkbox" checked> <span>Auto-send my voice</span></label>
+          <label class="sel"><span>Wait after I stop talking</span> <select id="optPause"><option value="2000">2 seconds</option><option value="3500">3.5 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
+          <label class="sel"><span>Client voice</span> <select id="optVoice"><option value="">Best available (automatic)</option></select></label>
         </div>
         <button id="endBtn" class="btn btn-ghost" type="button" disabled>End interview early</button>
       </aside>

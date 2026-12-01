@@ -9,16 +9,18 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 process.env.ACCESS_CODES = process.env.ACCESS_CODES || 'LIBERTY-LOCAL';
 const chat = (await import('./netlify/functions/chat.mjs')).default;
+const speak = (await import('./netlify/functions/speak.mjs')).default;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon' };
 const results = [];
 http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/.netlify/functions/chat' || url.pathname === '/.netlify/functions/results') {
+    if (['chat', 'results', 'speak'].some(n => url.pathname === '/.netlify/functions/' + n)) {
       const chunks = []; for await (const c of req) chunks.push(c);
       if (url.pathname.endsWith('results')) { if (req.method === 'POST') results.push(JSON.parse(Buffer.concat(chunks).toString() || '{}')); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}'); }
-      const r = await chat(new Request('http://localhost' + url.pathname, { method: req.method, headers: req.headers, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) }));
-      res.writeHead(r.status, { 'content-type': 'application/json' }); return res.end(await r.text());
+      const fn = url.pathname.endsWith('speak') ? speak : chat;
+      const r = await fn(new Request('http://localhost' + url.pathname, { method: req.method, headers: req.headers, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) }));
+      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/json' }); return res.end(Buffer.from(await r.arrayBuffer()));
     }
     let p = path.normalize(path.join(root, 'web', url.pathname === '/' ? 'index.html' : url.pathname));
     if (!p.startsWith(path.join(root, 'web'))) { res.writeHead(403); return res.end(); }

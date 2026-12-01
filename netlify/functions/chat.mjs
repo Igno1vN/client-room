@@ -123,7 +123,7 @@ export default async (req) => {
   const code = (req.headers.get('x-access-code') || '').trim().toUpperCase();
   if (!codes.length || !codes.includes(code)) return json({ error: codes.length ? 'Unauthorised' : 'ACCESS_CODES is not set' }, codes.length ? 401 : 503);
   let body; try { const t = await req.text(); if (t.length > 80000) return json({ error: 'Too large' }, 413); body = JSON.parse(t); } catch (e) { return json({ error: 'Bad JSON' }, 400); }
-  if (body.mode === 'check') return json({ ok: true, live: liveAvailable() });
+  if (body.mode === 'check') return json({ ok: true, live: liveAvailable(), tts: !!process.env.OPENAI_API_KEY });
   if (!liveAvailable()) return json({ error: 'ANTHROPIC_API_KEY is not set' }, 503);
   try {
     if (body.mode === 'client') return json(await clientReply(body));
